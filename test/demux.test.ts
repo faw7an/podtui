@@ -345,3 +345,47 @@ describe("timestamp prefix", () => {
     expect(decodeMultiplexedFrame(frame).frame?.message).toBe("   indented\n");
   });
 });
+
+/**
+ * A frame length is a 32-bit UNSIGNED big-endian integer. Read as signed, a
+ * top-bit-set length is negative, `bytesConsumed` becomes 0 and the decode
+ * loop never advances: a synchronous hang that freezes the whole TUI (and
+ * pushes a frame per iteration until memory runs out).
+ */
+describe("corrupt frame length", () => {
+  /** Header with an arbitrary 4-byte length, plus `payload` bytes after it. */
+  function headerWithLength(bytes: [number, number, number, number], payload: number[] = []): Uint8Array {
+    return new Uint8Array([1, 0, 0, 0, ...bytes, ...payload]);
+  }
+
+  test("a top-bit-set length throws instead of looping forever", () => {
+    const decoder = new MultiplexedLogDecoder();
+    decoder.append(headerWithLength([0xff, 0xff, 0xff, 0xf8], [65, 66, 67, 68]));
+    expect(() => decoder.decode()).toThrow(/Corrupt log stream/);
+  });
+
+  test("decodeMultiplexedFrame rejects the same header", () => {
+    expect(() => decodeMultiplexedFrame(headerWithLength([0xff, 0xff, 0xff, 0xf8], [65, 66, 67, 68]))).toThrow(
+      /Corrupt log stream/,
+    );
+  });
+
+  test("a huge positive length is rejected rather than buffered", () => {
+    // 0x7FFFFFFF would otherwise make the decoder wait for ~2 GB.
+    expect(() => decodeMultiplexedFrame(headerWithLength([0x7f, 0xff, 0xff, 0xff]))).toThrow(/Corrupt log stream/);
+  });
+
+  test("a normal frame still decodes (regression guard)", () => {
+    const decoder = new MultiplexedLogDecoder();
+    decoder.append(encodeFrame(1, "hello"));
+    expect(decoder.decode().map((f) => f.message)).toEqual(["hello"]);
+  });
+
+  test("a frame at the size limit is still accepted", () => {
+    // 16 MiB exactly: allowed, just not yet complete in the buffer.
+    expect(decodeMultiplexedFrame(headerWithLength([0x01, 0x00, 0x00, 0x00]))).toEqual({
+      frame: null,
+      bytesConsumed: 0,
+    });
+  });
+});

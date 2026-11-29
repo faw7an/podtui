@@ -6,6 +6,14 @@ export interface LogFrame {
   message: string;
 }
 
+/**
+ * Largest frame we accept. conmon writes one frame per container `write()`,
+ * so real frames are kilobytes; anything this big means the stream is not
+ * actually multiplexed (or is corrupt). Rejecting it keeps a bad header from
+ * making the decoder buffer gigabytes while it waits for the rest.
+ */
+const MAX_FRAME_BYTES = 16 * 1024 * 1024;
+
 const STREAM_TYPE_MAP: Record<number, LogStream> = {
   0: "stdin",
   1: "stdout",
@@ -59,7 +67,13 @@ function readRawFrame(buffer: Uint8Array, offset: number): RawFrame | null {
   const b5 = buffer.at(offset + 5) ?? 0;
   const b6 = buffer.at(offset + 6) ?? 0;
   const b7 = buffer.at(offset + 7) ?? 0;
-  const length = (b4 << 24) | (b5 << 16) | (b6 << 8) | b7;
+  // The length is UNSIGNED big-endian: `(b4 << 24) | …` alone is signed, and a
+  // top-bit-set length then came out negative, making `bytesConsumed` 0 and
+  // the caller's decode loop spin forever.
+  const length = ((b4 << 24) | (b5 << 16) | (b6 << 8) | b7) >>> 0;
+  if (length > MAX_FRAME_BYTES) {
+    throw new Error(`Corrupt log stream: frame length ${length} is larger than ${MAX_FRAME_BYTES} bytes`);
+  }
   const frameStart = offset + 8;
   const frameEnd = frameStart + length;
   if (frameEnd > buffer.length) return null;
