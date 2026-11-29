@@ -77,6 +77,11 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - run: bun install --frozen-lockfile
       - run: bun run check
+      # F1-T8: package.json == tag == built `podtui --version` == newest
+      # CHANGELOG.md entry == PKGBUILD pkgver.
+      - run: scripts/version-consistency.sh "$tag"
+        env:
+          tag: ${{ steps.version.outputs.tag }}
 
   build:
     name: Build linux-${{ matrix.arch }}
