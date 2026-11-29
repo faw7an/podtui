@@ -182,11 +182,15 @@ export const App = ({
     () =>
       startPollLoop(async (isCurrent) => {
         try {
-          const { data, error } = await fetchVisible(state.visible, dataRef.current);
+          const { data, error, failedPanels } = await fetchVisible(state.visible, dataRef.current);
           if (!isCurrent()) return;
           dataRef.current = data;
           setData(data);
-          setLoaded((prev) => (PANEL_IDS.every((p) => !state.visible.has(p) || prev.has(p)) ? prev : new Set([...prev, ...state.visible])));
+          // A panel whose fetch threw has no data, which the auto-hide rule
+          // would read as "empty" and hide: it never counts as loaded, so the
+          // panel stays on screen with the footer error.
+          const arrived = PANEL_IDS.filter((p) => state.visible.has(p) && !failedPanels?.includes(p));
+          setLoaded((prev) => (arrived.every((p) => prev.has(p)) ? prev : new Set([...prev, ...arrived])));
           setError(error);
           setLastRefresh(Date.now());
         } catch (e) {
