@@ -72,7 +72,10 @@ export function parseArgs(argv: string[]): ParseResult {
     }
     if (token === "--socket") {
       const value = argv[i + 1];
-      if (value === undefined || value === "") {
+      // A following flag means the path was left out: taking it would set the
+      // socket to "--all" and then fail with "No Podman at --all". Use
+      // `--socket=-weird` for the rare path that really starts with a dash.
+      if (value === undefined || value === "" || value.startsWith("-")) {
         return { ok: false, error: "--socket needs a path (got nothing after it)" };
       }
       args.socket = value;

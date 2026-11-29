@@ -65,6 +65,14 @@ describe("parseArgs", () => {
     expect(err(["--socket="])).toContain("--socket");
   });
 
+  test("a flag after --socket is a missing value, not the path", () => {
+    // `podtui --socket --all` used to set the socket path to "--all" and then
+    // fail with "No Podman at --all", which blames the wrong thing.
+    expect(err(["--socket", "--all"])).toContain("--socket");
+    expect(err(["--socket", "-a"])).toContain("--socket");
+    expect(err(["--socket", "--help"])).toContain("--socket");
+  });
+
   test("an unknown flag names itself and points at --help", () => {
     expect(err(["--bogus"])).toContain("--bogus");
     expect(err(["--bogus"])).toContain("--help");
@@ -72,6 +80,17 @@ describe("parseArgs", () => {
 
   test("a positional argument is an error, not silently ignored", () => {
     expect(err(["extra"])).toContain("extra");
+  });
+
+  test("a real path after --socket still parses, with later flags", () => {
+    expect(ok(["--socket", "/run/x.sock", "--all"])).toEqual({
+      socket: "/run/x.sock",
+      help: false,
+      version: false,
+      noMouse: false,
+      all: true,
+    });
+    expect(ok(["--socket=/run/x.sock"]).socket).toBe("/run/x.sock");
   });
 
   test("a repeated --socket keeps the last value", () => {
