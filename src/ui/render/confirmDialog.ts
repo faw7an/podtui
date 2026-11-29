@@ -1,6 +1,7 @@
 import type { Rect } from "../layout/types.ts";
 import type { Theme } from "../../theme/theme.ts";
 import { displayWidth, fit } from "../../util/fit.ts";
+import { sanitizeLogText } from "../../util/logText.ts";
 import type { DialogState } from "../view/confirmDialog.ts";
 import { bg, bold, dim, fg, paint, RESET } from "./palette.ts";
 
@@ -65,7 +66,12 @@ export function wrapText(text: string, width: number): string[] {
 
 /** Body lines (wrapped) for a dialog of inner width `iw`. */
 export function dialogBody(state: DialogState, iw: number): string[] {
-  return state.content.lines.flatMap((l) => wrapText(l, Math.max(1, iw - 2)));
+  // Podman error text reaches here raw and is often multi-line. Splitting on
+  // newlines first turns it into several dialog rows; leaving it in would
+  // make one row two and break the box.
+  return state.content.lines.flatMap((l) =>
+    l.split(/\r?\n/).flatMap((part) => wrapText(sanitizeLogText(part), Math.max(1, iw - 2))),
+  );
 }
 
 /** Rect for the dialog, centred in the frame body; null if it cannot fit. */
