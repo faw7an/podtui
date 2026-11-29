@@ -1,0 +1,26 @@
+# Maintainer: podtui maintainer
+# F2-T1: prebuilt binary -> '-bin' suffix. pkgname != _name.
+pkgname=podtui-bin
+_name=podtui
+pkgver=0.5.0
+pkgrel=1
+pkgdesc='Keyboard- and mouse-driven terminal UI for Podman (pods, containers, logs, stats, quadlets)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/faw7an/podtui'
+license=('MIT')
+depends=('glibc' 'podman')
+provides=("$_name")
+conflicts=("$_name")
+# Never strip: removes the app payload appended to the Bun executable.
+options=('!strip')
+install="$_name.install"
+source_x86_64=("$_name-$pkgver-x86_64.tar.gz::$url/releases/download/v$pkgver/$_name-$pkgver-linux-x64.tar.gz")
+source_aarch64=("$_name-$pkgver-aarch64.tar.gz::$url/releases/download/v$pkgver/$_name-$pkgver-linux-arm64.tar.gz")
+sha256sums_x86_64=('REPLACED_BY_CI_FROM_SHA256SUMS')
+sha256sums_aarch64=('REPLACED_BY_CI_FROM_SHA256SUMS')
+
+package() {
+  local _dir="$_name-$pkgver-linux-$([[ $CARCH == x86_64 ]] && echo x64 || echo arm64)"
+  install -Dm755 "$srcdir/$_dir/podtui" "$pkgdir/usr/bin/podtui"
+  install -Dm644 "$srcdir/$_dir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

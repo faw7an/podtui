@@ -1,0 +1,20 @@
+pkgbase = podtui-bin
+	pkgdesc = Keyboard- and mouse-driven terminal UI for Podman (pods, containers, logs, stats, quadlets)
+	pkgver = 0.5.0
+	pkgrel = 1
+	url = https://github.com/faw7an/podtui
+	install = podtui.install
+	arch = x86_64
+	arch = aarch64
+	license = MIT
+	depends = glibc
+	depends = podman
+	provides = podtui
+	conflicts = podtui
+	options = !strip
+	source_x86_64 = podtui-0.5.0-x86_64.tar.gz::https://github.com/faw7an/podtui/releases/download/v0.5.0/podtui-0.5.0-linux-x64.tar.gz
+	sha256sums_x86_64 = REPLACED_BY_CI_FROM_SHA256SUMS
+	source_aarch64 = podtui-0.5.0-aarch64.tar.gz::https://github.com/faw7an/podtui/releases/download/v0.5.0/podtui-0.5.0-linux-arm64.tar.gz
+	sha256sums_aarch64 = REPLACED_BY_CI_FROM_SHA256SUMS
+
+pkgname = podtui-bin

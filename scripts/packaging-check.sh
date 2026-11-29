@@ -37,6 +37,10 @@ echo "==> Packaging check in clean archlinux ($PKGDIR)"
     # rewrite source lines to local file:// release artifacts
     sed -i -E "s#source_x86_64=\(.*#source_x86_64=(\"podtui-\$pkgver-linux-x64.tar.gz::file:///release/podtui-\$pkgver-linux-x64.tar.gz\")#" PKGBUILD
     sed -i -E "s#source_aarch64=\(.*#source_aarch64=(\"podtui-\$pkgver-linux-arm64.tar.gz::file:///release/podtui-\$pkgver-linux-arm64.tar.gz\")#" PKGBUILD
+    # local test source is not checksum-pinned; committed PKGBUILD keeps
+    # REPLACED_BY_CI_FROM_SHA256SUMS / SKIP, filled by F2-T3 from SHA256SUMS.
+    sed -i -E "s#sha256sums_x86_64=\(.*#sha256sums_x86_64=(SKIP)#" PKGBUILD
+    sed -i -E "s#sha256sums_aarch64=\(.*#sha256sums_aarch64=(SKIP)#" PKGBUILD
     su builder -c "cd \"$work/pkg\" && makepkg -f --noconfirm --nodeps"
     pkg=$(ls "$work/pkg"/*.pkg.tar.* | head -n1)
     echo "built: $pkg"

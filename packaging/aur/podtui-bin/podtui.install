@@ -1,0 +1,6 @@
+post_install() {
+  printf '%s\n' \
+    'podtui installed. Enable the Podman API socket:' \
+    '  systemctl --user enable --now podman.socket' \
+    'then run: podtui'
+}
