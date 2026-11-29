@@ -1,0 +1,16 @@
+# F1-T9. Keep pinned full-SHA actions up to date with PRs.
+# Only the `github-actions` ecosystem is enabled. The npm/Bun side is NOT:
+# Dependabot's Bun support and whether it understands `bun.lock` lockfile
+# version 2 has not been verified (docs + a real PR run needed); see
+# docs/UNKNOWNS.md. Enable `package-ecosystem: "bun"` (or "npm") once verified.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # Repo pins every action to a full commit SHA; PRs bump those SHAs.
+    groups:
+      actions:
+        patterns:
+          - "*"
