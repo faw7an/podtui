@@ -201,7 +201,7 @@ A source package `podtui` (build with Bun) is deliberately **not** proposed now.
 | `install.sh` (curl, checksum verified) | exists | add xz (F1-T0) |
 | Release tarball + `SHA256SUMS` + `gh attestation verify` | exists | document on the site |
 | Build from source (`bun install && bun run build`) | works, needs Bun 1.4.2 | document |
-| `mise use -g github:faw7an/podtui` | **⚠ VERIFY** that Omarchy ships mise by default and that mise's GitHub backend matches the asset names | add to docs if both hold |
+| `mise use -g github:faw7an/podtui` | **Verified 2026-11-29**: Omarchy ships mise; `mise use -g github:faw7an/podtui@0.5.0` downloads `podtui-0.5.0-linux-x64.tar.gz` (F1-T0 names) → `podtui 0.5.0`. `.tar.xz` not needed | add to docs |
 | Nix, Homebrew on Linux, Flatpak | not proposed | Flatpak sandboxing makes reaching the Podman socket awkward |
 
 ### Manual tests for the human (gate)
