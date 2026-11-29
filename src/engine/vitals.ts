@@ -19,7 +19,7 @@ import type { ContainerStats, NetworkStats } from "../api/types.ts";
 /** The subset of `GET /libpod/info` `host` we use (verified in test/fixtures/info.json). */
 export interface VitalsHostInfo {
   cpus?: number;
-  /** host CPU%; semantics NOT yet verified (F4-T1 q1). */
+  /** host CPU%; NOT instantaneous on real Podman (F4-T1 q1: since-boot) -> use /proc/stat deltas; kept raw. */
   cpuUtilization?: { userPercent?: number; systemPercent?: number; idlePercent?: number };
   memTotal?: number;
   memFree?: number;
