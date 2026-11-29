@@ -447,11 +447,11 @@ Ranked by effort: ship xz (done in F1-T0), offer the Bun-bundle variant, then ev
 | Step | Work | Gate before the next step |
 |---|---|---|
 | 0 | BH-1 to BH-3 from `bughunt.md` | tests pass, you confirm |
-| 0b | Rename, if you approve a new name (section 4) | `bun run check` passes, sandbox guard tests pass, you confirm |
+| 0b | Rename | **SKIPPED — name deferred to before publishing (section 4); `podtui` unchanged** |
 | 1 | F1-T0 to F1-T8 | manual tests of F1 |
 | 2 | F1-T9 (settings, by you), then F2 | `yay -S podtui-bin` works on a clean machine |
 | 3 | F3 | someone installs from the site alone |
-| 4 | F4 | numbers match `podman stats`, UNKNOWNS answered |
+| 4 | F4 | numbers match `podman stats`, UNKNOWNS answered · **F4-T1 order resolved by maintainer: prototype first, then F4-T1 hard gate before shipping** |
 | 5 | F5 | manual tests of F5, marketplace submission |
 | 6 | F4-T6 braille/TUI overview, F6 Perry spike | optional, after v1.0 |
 

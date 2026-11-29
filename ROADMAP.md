@@ -262,6 +262,20 @@ Phase overview
 
 ---
 
+## Phase 10 — Post-v1 feature phases (F1–F5; name deferred; PRD §11)
+
+Approved from `features.md` (2026-11-29). **Order: F1 → F2 → F3 → F4 → F5.** **Name deferred:** `podtui` unchanged; single mechanical rename before any publish. **F5 plugin is a separate repo** (`podtui-omarchy`), nothing renamed; `vitals-v1.jsonl` copied across. Phase 9's "do not start without a new PRD section" gate is satisfied by PRD §11.
+
+- **F1** Release pipeline with real test gates (F1-T0…F1-T9). Nothing published while naming is deferred.
+- **F2** AUR `podtui-bin` (F2-T1…F2-T4); renamed before F2-T2 publish; nothing published while naming is deferred.
+- **F3** Website (F3-T1…F3-T4); after F2; nothing deployed while naming is deferred.
+- **F4** `podtui vitals` (F4-T1…F4-T5; optional F4-T6/T7). **F4-T1 order resolved: prototype first, then F4-T1 hard gate before shipping.** Sandbox-only.
+- **F5** Omarchy plugin (F5-T1…F5-T9); after F4; **separate repo `podtui-omarchy`**; nothing published while naming is deferred.
+
+One task at a time; failing test first; `bun run check` before done; no unverified API. See `features.md`.
+
+---
+
 ## Master manual checklist (before each release)
 
 - [ ] Sandbox isolation intact; real Podman untouched by dev/test runs
