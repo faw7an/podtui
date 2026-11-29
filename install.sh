@@ -55,7 +55,7 @@ case "$machine" in
 esac
 
 tmp=$(mktemp -d 2>/dev/null || mktemp -d -t podtui)
-[ -n "$tmp" ] && [ -d "$tmp" ] || die "could not create a temporary directory"
+if [ -z "$tmp" ] || [ ! -d "$tmp" ]; then die "could not create a temporary directory"; fi
 trap 'rm -rf "$tmp"' EXIT INT TERM
 
 # --- version -----------------------------------------------------------------

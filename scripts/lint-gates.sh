@@ -20,12 +20,12 @@ else
 fi
 
 # --- actionlint --------------------------------------------------------------
+# actionlint is a standalone binary, NOT an npm package: `bunx actionlint`
+# cannot find an executable on a clean machine. Require it on PATH.
 if command -v actionlint >/dev/null 2>&1; then
   actionlint .github/workflows/*.yml || overall=$?
-elif command -v bunx >/dev/null 2>&1; then
-  bunx actionlint .github/workflows/*.yml || overall=$?
 else
-  echo "actionlint not available; skipping" >&2
+  echo "actionlint not on PATH; skipping actionlint (install it, e.g. 'mise use -g actionlint')" >&2
 fi
 
 if [[ "$overall" -ne 0 ]]; then
