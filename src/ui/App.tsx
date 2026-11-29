@@ -23,7 +23,7 @@ import { resolvePollMs } from "../config.ts";
 import { routeFilterKey } from "../input/filterKeys.ts";
 import { computeLayout } from "./layout/computeLayout.ts";
 import { useLineStream } from "./hooks/useLogStream.ts";
-import { containerLogSource, journalSource } from "./view/logSession.ts";
+import { containerLogSource, journalSource, logStreamKey } from "./view/logSession.ts";
 import { useStatsStream } from "./hooks/useStatsStream.ts";
 import { useTopPoll } from "./hooks/useTopPoll.ts";
 import { FOLLOW, reduceLogView, type LogViewAction, type LogViewState } from "./view/logView.ts";
@@ -348,6 +348,10 @@ export const App = ({
   // on: any change of selection hides secrets again.
   useEffect(() => setRevealSecrets(false), [selectedItemId]);
 
+  // Needed by the log, stats and top streams below.
+  const selectedContainer =
+    focusId === "containers" ? data.containers.find((c) => c.Id === selectedItemId) : undefined;
+
   // The Logs tab follows the selected container while the detail pane is on
   // screen. Anything else (another tab, another panel, no pane) is null, and
   // null closes the stream.
@@ -359,7 +363,15 @@ export const App = ({
   // machinery (P6-T3). One stream at a time: the key says which.
   const selectedQuadlet = focusId === "quadlets" ? data.quadlets.find((q) => q.id === selectedItemId) : undefined;
   const journalUnit = activeTab === "journal" && layout.detail && selectedQuadlet ? selectedQuadlet.unit : null;
-  const streamKey = logContainerId ?? (journalUnit ? `journal:${journalUnit}` : null);
+  // Keyed by the RUN, not just the container: Podman ends a follow stream when
+  // the container exits, so a restart needs a new stream even though the id is
+  // unchanged. A new key also gives a fresh buffer and reconnects with
+  // tail=1000, which is what the user wants to see after a restart.
+  const streamKey = logContainerId
+    ? logStreamKey(logContainerId, selectedContainer?.StartedAt)
+    : journalUnit
+      ? `journal:${journalUnit}`
+      : null;
   const lineSource = useMemo(
     () =>
       logContainerId
@@ -374,8 +386,6 @@ export const App = ({
   // Stats stream only for a RUNNING container on the Stats tab: a stopped
   // container's stream sends nothing but zeros (verified), so the tab shows
   // its state instead.
-  const selectedContainer =
-    focusId === "containers" ? data.containers.find((c) => c.Id === selectedItemId) : undefined;
   const statsContainerId =
     activeTab === "stats" && layout.detail && selectedContainer?.State === "running" ? selectedItemId : null;
   const stats = useStatsStream(engine, socketPath, statsContainerId, statsContainerId !== null);
