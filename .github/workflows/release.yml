@@ -109,7 +109,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: podtui-linux-${{ matrix.arch }}
-          path: dist/release/*.tar.gz
+          path: |
+            dist/release/*.tar.gz
+            dist/release/*.tar.xz
           if-no-files-found: error
 
   publish:
@@ -129,7 +131,7 @@ jobs:
       - name: Checksums
         working-directory: release
         run: |
-          sha256sum -- *.tar.gz > SHA256SUMS
+          sha256sum -- *.tar.gz *.tar.xz > SHA256SUMS
           cat SHA256SUMS
       - name: Create release
         env:
