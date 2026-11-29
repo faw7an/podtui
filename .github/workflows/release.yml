@@ -209,3 +209,29 @@ jobs:
           out=$("$tmp"/podtui-*/podtui --version)
           echo "$out"
           [[ "$out" == "podtui ${{ needs.verify.outputs.version }}" ]]
+
+  # F2-T3: bump podtui-bin on the AUR after a published release.
+  # SEPARATE credential job (never combined with build/publish). Pushes to
+  # ssh://aur@aur.archlinux.org/podtui-bin.git. NOTHING here publishes unless
+  # the maintainer has F2-T2'd (repo exists) AND the 'aur' environment +
+  # AUR_SSH_PRIVATE_KEY are configured. Skips push when nothing changed.
+  aur:
+    name: Bump podtui-bin (AUR)
+    needs: [publish, verify]
+    if: needs.verify.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: aur
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bump podtui-bin and push to AUR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: scripts/aur-publish.sh "$TAG" "$VERSION"
