@@ -250,7 +250,9 @@ export const App = ({
   };
 
   // Empty panels hide (their numbers stay); Containers always stays, since
-  // its empty state explains how to start one. Refreshing keeps running for
+  // its empty state explains how to start one. Quadlets stays while it has a
+  // note to show (no quadlet API, listing failed): hiding the panel would
+  // hide the only explanation the user gets. Refreshing keeps running for
   // hidden panels (it follows the user's own visible set), so they come back
   // by themselves when something appears.
   const emptyPanels = useMemo(() => {
@@ -260,7 +262,7 @@ export const App = ({
       images: data.images.length,
       volumes: data.volumes.length,
       networks: data.networks.length,
-      quadlets: data.quadlets.length,
+      quadlets: data.quadletNote ? 1 : data.quadlets.length,
     };
     return PANEL_IDS.filter((p) => loaded.has(p) && count[p] === 0);
   }, [data, loaded]);

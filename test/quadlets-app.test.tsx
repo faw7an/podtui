@@ -131,3 +131,74 @@ describe("Quadlets panel in the App", () => {
     }
   }, 30000);
 });
+
+/**
+ * P6-T6 added explanations for an empty Quadlets panel (where quadlet files
+ * live, "this Podman has no quadlet API", "could not list quadlets"), but the
+ * later auto-hide change hid the panel whenever it had no items, so none of
+ * them could ever be read. A panel that has something to SAY stays.
+ */
+describe("the Quadlets panel explains itself instead of vanishing", () => {
+  /** Serves containers (so the app has a non-empty panel) and a quadlet error. */
+  function podmanWithQuadletFailure(status: number, body: string) {
+    fs.mkdirSync("/tmp/podtui-test", { recursive: true });
+    const path = `/tmp/podtui-test/quadlet-note-${process.pid}.sock`;
+    fs.rmSync(path, { force: true });
+    const containers = fs.readFileSync("test/fixtures/containers-list.json", "utf8");
+    const server = Bun.listen<undefined>({
+      unix: path,
+      socket: {
+        data(socket, data) {
+          const t = data.toString().split(" ")[1] ?? "";
+          if (t.includes("/quadlets/json")) {
+            socket.write(
+              `HTTP/1.1 ${status} Error\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`,
+            );
+            socket.end();
+            return;
+          }
+          const out = t.includes("/containers/json")
+            ? containers
+            : t.includes("/info")
+              ? JSON.stringify({ host: { security: { rootless: true } } })
+              : "[]";
+          socket.write(`HTTP/1.1 200 OK\r\nContent-Length: ${Buffer.byteLength(out)}\r\nConnection: close\r\n\r\n${out}`);
+          socket.end();
+        },
+      },
+    });
+    return { path, stop: () => (server.stop(true), fs.rmSync(path, { force: true })) };
+  }
+
+  async function run(status: number, body: string, expected: RegExp) {
+    const api = podmanWithQuadletFailure(status, body);
+    const { runner } = fakeRunner();
+    process.exit = (() => undefined) as never;
+    const stdout = new FakeStdout(120, 40);
+    const stdin = new FakeStdin();
+    const inst = render(React.createElement(App, { socketPath: api.path, runner }), {
+      stdout: stdout as unknown as NodeJS.WriteStream,
+      stdin: stdin as unknown as NodeJS.ReadStream,
+      patchConsole: false,
+      exitOnCtrlC: false,
+      interactive: true,
+    });
+    try {
+      // Volumes is empty and hides, which proves auto-hide is still working.
+      await waitFor(() => !stdout.frame().includes("[4] Volumes"), "empty panels hidden");
+      expect(stdout.frame()).toContain("[6] Quadlets");
+      expect(stdout.frame()).toMatch(expected);
+    } finally {
+      inst.unmount();
+      api.stop();
+    }
+  }
+
+  test("a Podman without the quadlet API says so", async () => {
+    await run(404, JSON.stringify({ cause: "not found", message: "not found", response: 404 }), /no quadlet API/);
+  }, 30000);
+
+  test("any other listing failure is shown too", async () => {
+    await run(500, JSON.stringify({ cause: "boom", message: "boom", response: 500 }), /Could not list quadlets/);
+  }, 30000);
+});
