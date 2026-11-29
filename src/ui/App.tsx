@@ -462,6 +462,10 @@ export const App = ({
 
   // Inspect data feeds the Config tab. Fetched only for containers (the one
   // resource P2-T7 needs) and only when the selection actually changes.
+  // Refetched with each list refresh as well: inspect carries the State rows
+  // (Status, Running, ExitCode, StartedAt), which would otherwise keep the
+  // values from the moment of selection while the title, built from the
+  // polled list, already shows the new state after a stop or restart.
   useEffect(() => {
     if (focusId !== "containers" || !selectedItemId) {
       setInspect(null);
@@ -479,7 +483,7 @@ export const App = ({
     return () => {
       cancelled = true;
     };
-  }, [engine, focusId, selectedItemId]);
+  }, [engine, focusId, selectedItemId, lastRefresh]);
 
   // Pods, images, volumes, networks: inspect (plus image history, volume
   // users) for the selected item. Refetched on every list refresh, because
