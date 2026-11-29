@@ -121,7 +121,10 @@ export function initialState(
 
 /** Canonical order restricted to what is on screen (shown and not empty). */
 export function visibleOrder(state: LayoutState): PanelId[] {
-  return PANEL_IDS.filter((id) => state.visible.has(id) && !state.autoHidden.has(id));
+  const shown = PANEL_IDS.filter((id) => state.visible.has(id) && !state.autoHidden.has(id));
+  // FR-3: never draw nothing. When every panel the user wants is empty, show
+  // them anyway (with their empty states) rather than blanking the body.
+  return shown.length > 0 ? shown : PANEL_IDS.filter((id) => state.visible.has(id));
 }
 
 /** What is actually drawn: the user's visible panels minus empty ones. */
@@ -151,6 +154,10 @@ export function reducer(state: LayoutState, action: Action): LayoutState {
       if (next.has(action.id)) {
         if (next.size <= MIN_VISIBLE) return state;
         next.delete(action.id);
+        // `visible` counts panels the user wants, not panels on screen: with
+        // the others auto-hidden as empty, removing this one would leave the
+        // body blank. Refuse instead, so the key is a no-op.
+        if (![...next].some((id) => !state.autoHidden.has(id))) return state;
       } else {
         next.add(action.id);
       }
