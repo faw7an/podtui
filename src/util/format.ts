@@ -2,8 +2,15 @@
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0B";
   const units = ["B", "KB", "MB", "GB", "TB", "PB"];
-  const i = Math.min(units.length - 1, Math.floor(Math.log10(bytes) / 3));
-  const value = bytes / 1000 ** i;
+  let i = Math.min(units.length - 1, Math.floor(Math.log10(bytes) / 3));
+  let value = bytes / 1000 ** i;
+  // The unit comes from log10, i.e. from BEFORE rounding, so 999_999 landed
+  // on KB and then printed as "1000.0KB". Rounding up to 1000.0 means the
+  // next unit is the right one. The last unit has none, so it keeps growing.
+  if (i > 0 && i < units.length - 1 && value.toFixed(1) === "1000.0") {
+    i += 1;
+    value = bytes / 1000 ** i;
+  }
   return `${i === 0 ? value.toFixed(0) : value.toFixed(1)}${units[i]}`;
 }
 
