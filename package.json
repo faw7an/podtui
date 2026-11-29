@@ -11,7 +11,8 @@
     "build": "bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig src/index.tsx --outfile dist/podtui",
     "lint": "bunx eslint . --ext .ts,.tsx",
     "pty-smoke": "scripts/pty-smoke.sh",
-    "install-e2e": "scripts/install-e2e.sh"
+    "install-e2e": "scripts/install-e2e.sh",
+    "packaging-check": "scripts/packaging-check.sh"
   },
   "dependencies": {
     "ink": "7.1.1",

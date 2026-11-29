@@ -1,0 +1,29 @@
+# Maintainer: podtui maintainer
+# F1-T4/F2-T1 packaging. pkgname `podtui` per maintainer choice for this local,
+# unpublished test; features.md F2 proposes `podtui-bin` (not approved; nothing
+# published; project name itself deferred). No self-conflict.
+pkgname=podtui
+_name=podtui
+pkgver=0.5.0
+pkgrel=1
+pkgdesc='Keyboard- and mouse-driven terminal UI for Podman (pods, containers, logs, stats, quadlets)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/faw7an/podtui'
+license=('MIT')
+depends=('glibc' 'podman')
+# Prebuilt binary, NOT stripped: stripping removes the app payload appended to
+# the Bun executable (prints the Bun version, breaks podtui). Verified.
+options=('!strip')
+install="$_name.install"
+# Source: a podtui release tarball (F1-T0). Default points at GitHub releases;
+# F1-T4 packaging-check rewrites source_* to a local file:// dist/release.
+source_x86_64=("$_name-$pkgver-linux-x64.tar.gz::$url/releases/download/v$pkgver/$_name-$pkgver-linux-x64.tar.gz")
+source_aarch64=("$_name-$pkgver-linux-arm64.tar.gz::$url/releases/download/v$pkgver/$_name-$pkgver-linux-arm64.tar.gz")
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+
+package() {
+  local _dir="$_name-$pkgver-linux-$([[ $CARCH == x86_64 ]] && echo x64 || echo arm64)"
+  install -Dm755 "$srcdir/$_dir/podtui" "$pkgdir/usr/bin/podtui"
+  install -Dm644 "$srcdir/$_dir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
