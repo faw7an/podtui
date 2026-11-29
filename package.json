@@ -9,7 +9,8 @@
     "check": "scripts/check.sh",
     "test": "scripts/check.sh test",
     "build": "bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig src/index.tsx --outfile dist/podtui",
-    "lint": "bunx eslint . --ext .ts,.tsx"
+    "lint": "bunx eslint . --ext .ts,.tsx",
+    "pty-smoke": "scripts/pty-smoke.sh"
   },
   "dependencies": {
     "ink": "7.1.1",
