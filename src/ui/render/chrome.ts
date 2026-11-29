@@ -3,6 +3,7 @@ import { fit, displayWidth, truncate } from "../../util/fit.ts";
 import type { Layout } from "../layout/types.ts";
 import { PANEL_IDS, type PanelId } from "../layout/types.ts";
 import { panelMeta, type FrameModel } from "../view/model.ts";
+import { sanitizeCell } from "../../util/logText.ts";
 import type { Theme } from "../../theme/theme.ts";
 
 export interface HeaderOptions {
@@ -214,9 +215,9 @@ export function buildFooter(
   // just did. Busy/ok/error each carry a glyph, never colour alone.
   const notice = model.notice;
   const error = notice
-    ? `${notice.tone === "busy" ? "◌" : notice.tone === "ok" ? "✓" : "!"} ${notice.text}`
+    ? sanitizeCell(`${notice.tone === "busy" ? "◌" : notice.tone === "ok" ? "✓" : "!"} ${notice.text}`)
     : model.error
-      ? `! ${model.error}`
+      ? sanitizeCell(`! ${model.error}`)
       : undefined;
   const errorTone = notice ? (notice.tone === "error" ? theme.error : notice.tone === "ok" ? theme.ok : theme.accent) : theme.error;
 

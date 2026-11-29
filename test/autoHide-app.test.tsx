@@ -72,3 +72,61 @@ describe("empty panels in the App", () => {
     }
   }, 30000);
 });
+
+/**
+ * BH-6: a panel whose first fetch FAILED has no data, which the auto-hide
+ * rule cannot tell apart from "empty". It used to vanish, leaving only a
+ * footer error with no hint which panel it belonged to.
+ */
+describe("a panel whose fetch fails", () => {
+  test("stays on screen and reports the error instead of hiding", async () => {
+    const path = `/tmp/podtui-test/autohide-fail-${process.pid}.sock`;
+    fs.mkdirSync("/tmp/podtui-test", { recursive: true });
+    fs.rmSync(path, { force: true });
+    const server = Bun.listen<undefined>({
+      unix: path,
+      socket: {
+        data(socket, data) {
+          const t = data.toString().split(" ")[1] ?? "";
+          // Pods is broken; everything else answers normally. Volumes stays
+          // empty, so it still auto-hides and proves the rule is untouched.
+          if (t.includes("/pods/json")) {
+            const err = JSON.stringify({ cause: "pods are broken", message: "pods are broken", response: 500 });
+            socket.write(
+              `HTTP/1.1 500 Error\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(err)}\r\nConnection: close\r\n\r\n${err}`,
+            );
+            socket.end();
+            return;
+          }
+          const body = t.includes("/containers/json")
+            ? CONTAINERS
+            : /\/containers\/[0-9a-f]+\/json/.test(t)
+              ? INSPECT
+              : "[]";
+          socket.write(`HTTP/1.1 200 OK\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`);
+          socket.end();
+        },
+      },
+    });
+    process.exit = (() => undefined) as never;
+    const stdout = new FakeStdout(120, 35);
+    const stdin = new FakeStdin();
+    const inst = render(React.createElement(App, { socketPath: path }), {
+      stdout: stdout as unknown as NodeJS.WriteStream,
+      stdin: stdin as unknown as NodeJS.ReadStream,
+      patchConsole: false,
+      exitOnCtrlC: false,
+      interactive: true,
+    });
+    try {
+      // Volumes is genuinely empty and hides; Pods failed and must not.
+      await waitFor(() => !stdout.frame().includes("[4] Volumes"), "empty panels hidden");
+      expect(stdout.frame()).toContain("[1] Pods");
+      expect(stdout.frame()).toContain("pods are broken");
+    } finally {
+      inst.unmount();
+      server.stop(true);
+      fs.rmSync(path, { force: true });
+    }
+  }, 30000);
+});

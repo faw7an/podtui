@@ -71,6 +71,12 @@ export interface RefreshOutcome {
   data: ResourceData;
   /** Human-readable message for a resource that failed to refresh. */
   error?: string;
+  /**
+   * Panels whose list call threw. Their data is absent, not empty, so the
+   * caller must not treat them as loaded: the auto-hide rule cannot tell the
+   * two apart and would hide the panel instead of showing the failure.
+   */
+  failedPanels?: PanelId[];
 }
 
 /** Which list call feeds which panel. Quadlets has no source until Phase 6. */
@@ -107,6 +113,7 @@ export function createVisibleFetcher(engine: ListEngine, socketPath: string, qua
   ): Promise<RefreshOutcome> {
     const data: ResourceData = { ...previous };
     const errors: string[] = [];
+    const failed: PanelId[] = [];
 
     const work = (Object.keys(FETCHERS) as (keyof typeof FETCHERS)[])
       .filter((panel) => visible.has(panel))
@@ -115,6 +122,7 @@ export function createVisibleFetcher(engine: ListEngine, socketPath: string, qua
           Object.assign(data, await FETCHERS[panel](engine, socketPath));
         } catch (e) {
           errors.push(`${panel}: ${e instanceof Error ? e.message : String(e)}`);
+          failed.push(panel);
         }
       });
 
@@ -128,7 +136,8 @@ export function createVisibleFetcher(engine: ListEngine, socketPath: string, qua
 
     await Promise.all(work);
 
-    return errors.length > 0 ? { data, error: errors.join("; ") } : { data };
+    // `fetchQuadlets` never throws: it reports through `quadletNote`.
+    return errors.length > 0 ? { data, error: errors.join("; "), failedPanels: failed } : { data };
   };
 }
 /**

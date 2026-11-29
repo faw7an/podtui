@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -21,6 +21,8 @@ let server: ReturnType<typeof Bun.serve>;
 let base: string;
 /** Files the fake GitHub serves, by URL path. Tests may swap entries. */
 const files = new Map<string, Uint8Array | string>();
+/** Every path requested, for asserting which archive variant was fetched. */
+const requested: string[] = [];
 
 async function sha256(data: Uint8Array): Promise<string> {
   return new Bun.CryptoHasher("sha256").update(data).digest("hex");
@@ -35,17 +37,26 @@ beforeAll(async () => {
   chmodSync(join(stage, "podtui"), 0o755);
   writeFileSync(join(stage, "LICENSE"), "MIT\n");
   await Bun.$`tar -C ${join(work, "stage")} -czf ${join(work, `${NAME}.tar.gz`)} ${NAME}`.quiet();
+  await Bun.$`tar -C ${join(work, "stage")} -cJf ${join(work, `${NAME}.tar.xz`)} ${NAME}`.quiet();
   const tarball = new Uint8Array(readFileSync(join(work, `${NAME}.tar.gz`)));
+  const tarballXz = new Uint8Array(readFileSync(join(work, `${NAME}.tar.xz`)));
 
   files.set("/api/releases", JSON.stringify([{ tag_name: `v${VERSION}`, prerelease: true }]));
   files.set(`/download/v${VERSION}/${NAME}.tar.gz`, tarball);
-  files.set(`/download/v${VERSION}/SHA256SUMS`, `${await sha256(tarball)}  ${NAME}.tar.gz\n`);
+  files.set(`/download/v${VERSION}/${NAME}.tar.xz`, tarballXz);
+  // SHA256SUMS lists all four files (gz + xz per arch), as release.yml produces.
+  files.set(
+    `/download/v${VERSION}/SHA256SUMS`,
+    `${await sha256(tarball)}  ${NAME}.tar.gz\n${await sha256(tarballXz)}  ${NAME}.tar.xz\n`,
+  );
 
   server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
     fetch(req) {
-      const body = files.get(new URL(req.url).pathname);
+      const path = new URL(req.url).pathname;
+      requested.push(path);
+      const body = files.get(path);
       return body === undefined ? new Response("not found", { status: 404 }) : new Response(body);
     },
   });
@@ -81,6 +92,17 @@ async function install(env: Record<string, string> = {}, pathPrefix = ""): Promi
   return { code, stderr, installDir };
 }
 
+/** A PATH containing every tool install.sh needs EXCEPT `xz`. */
+function pathWithoutXz(): string {
+  const dir = mkdtempSync(join(work, "noxz-"));
+  const tools = ["sh", "uname", "mktemp", "tar", "gzip", "grep", "sed", "cut", "sha256sum", "shasum", "cp", "mv", "chmod", "rm", "mkdir", "head", "cat", "ldd", "curl", "wget"];
+  for (const t of tools) {
+    const src = Bun.which(t);
+    if (src) { try { symlinkSync(src, join(dir, t)); } catch { /* already */ } }
+  }
+  return dir;
+}
+
 /** A PATH directory whose `uname` reports the given system and machine. */
 function fakeUname(system: string, machine: string): string {
   const dir = mkdtempSync(join(work, "uname-"));
@@ -90,6 +112,32 @@ function fakeUname(system: string, machine: string): string {
 }
 
 describe("install.sh", () => {
+  test("F1-T0: prefers .tar.xz when xz is installed", async () => {
+    requested.length = 0;
+    const r = await install();
+    expect(r.code).toBe(0);
+    expect(requested.some((p) => p.endsWith(`${NAME}.tar.xz`))).toBe(true);
+    expect(requested.some((p) => p.endsWith(`${NAME}.tar.gz`))).toBe(false);
+    expect(existsSync(join(r.installDir, "podtui"))).toBe(true);
+    expect(r.stderr).toContain("checksum verified");
+  });
+
+  test("F1-T0: falls back to .tar.gz when xz is not installed", async () => {
+    requested.length = 0;
+    const r = await install({ PATH: pathWithoutXz() });
+    expect(r.code).toBe(0);
+    expect(requested.some((p) => p.endsWith(`${NAME}.tar.gz`))).toBe(true);
+    expect(requested.some((p) => p.endsWith(`${NAME}.tar.xz`))).toBe(false);
+    expect(existsSync(join(r.installDir, "podtui"))).toBe(true);
+    expect(r.stderr).toContain("checksum verified");
+  });
+
+  test("F1-T0: SHA256SUMS lists both .tar.gz and .tar.xz", async () => {
+    const sums = files.get(`/download/v${VERSION}/SHA256SUMS`) as string;
+    expect(sums).toContain(`${NAME}.tar.gz`);
+    expect(sums).toContain(`${NAME}.tar.xz`);
+  });
+
   test("installs the newest release (pre-releases included), verified and runnable", async () => {
     const r = await install();
     expect(r.code).toBe(0);

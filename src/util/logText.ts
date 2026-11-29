@@ -33,3 +33,16 @@ export function sanitizeLogText(raw: string): string {
   }
   return out;
 }
+
+/**
+ * One-line, control-free text for any value that comes from a container or
+ * the API: Config/Env values, labels, Top columns, error text.
+ *
+ * `sanitizeLogText` alone would DROP a newline and silently join two lines;
+ * here it is shown as the two characters `\n` instead, because these values
+ * are rendered in a single fixed-height row and a real newline would make
+ * the frame taller than the terminal.
+ */
+export function sanitizeCell(raw: string): string {
+  return sanitizeLogText(raw.replace(/\r?\n/g, "\\n"));
+}

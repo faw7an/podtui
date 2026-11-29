@@ -8,7 +8,7 @@
 import { describe, expect, test } from "bun:test";
 import type { LogFrame } from "../src/api/demux.ts";
 import { LogBuffer } from "../src/util/logBuffer.ts";
-import { startLogSession, type LogStreamStatus } from "../src/ui/view/logSession.ts";
+import { logStreamKey, startLogSession, type LogStreamStatus } from "../src/ui/view/logSession.ts";
 
 interface FakeStream {
   push(message: string): void;
@@ -169,5 +169,32 @@ describe("startLogSession", () => {
     }
     await tick(5);
     expect(fake.counts()).toEqual({ open: 20, closed: 20 });
+  });
+});
+
+/**
+ * The log stream is identified by the container AND the run it belongs to.
+ * Verified on real Podman 6.1.4 (sandbox): restarting `chatty` ended the
+ * follow stream and changed `StartedAt` from 1795953683 to 1795953712, so the
+ * id alone could not tell the two runs apart.
+ */
+describe("logStreamKey", () => {
+  const ID = "a".repeat(64);
+
+  test("the same run gives a stable key", () => {
+    expect(logStreamKey(ID, 1795953683)).toBe(logStreamKey(ID, 1795953683));
+  });
+
+  test("a new run gives a new key", () => {
+    expect(logStreamKey(ID, 1795953712)).not.toBe(logStreamKey(ID, 1795953683));
+  });
+
+  test("different containers never collide", () => {
+    expect(logStreamKey(ID, 1)).not.toBe(logStreamKey("b".repeat(64), 1));
+  });
+
+  test("a missing StartedAt is still a usable key", () => {
+    expect(logStreamKey(ID, undefined)).toBe(`${ID}@0`);
+    expect(logStreamKey(ID, 0)).toBe(`${ID}@0`);
   });
 });

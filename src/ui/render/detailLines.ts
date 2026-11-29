@@ -9,7 +9,7 @@ import { formatBytes } from "../../util/format.ts";
 import { logWindow } from "../view/logView.ts";
 import type { LogLine } from "../../util/logBuffer.ts";
 import { renderLogRows } from "./logRows.ts";
-import { sanitizeLogText } from "../../util/logText.ts";
+import { sanitizeCell, sanitizeLogText } from "../../util/logText.ts";
 import { iniLine } from "../../engine/quadlet.ts";
 import { matchCount } from "../view/logSearch.ts";
 import { LABEL_W, MASK } from "../view/detail.ts";
@@ -282,9 +282,14 @@ export function renderDetail(
     ({ rows, hint } = logContent(detail.log, contentBudget, iw, theme, on));
   } else {
     const env = detail.env;
+    // Values come straight from the container (Cmd, Env, labels, Top
+    // columns), so they are sanitized BEFORE painting: afterwards the
+    // renderer's own escape codes would be stripped along with them. A `\n`
+    // here would otherwise make one row two and break the frame height.
+    const rawHeader = detail.table ? detail.lines[0] : undefined;
     // A table keeps its header row on screen and scrolls only the body.
-    const header = detail.table ? detail.lines[0] : undefined;
-    const body = header !== undefined ? detail.lines.slice(1) : detail.lines;
+    const header = rawHeader === undefined ? undefined : sanitizeCell(rawHeader);
+    const body = (rawHeader === undefined ? detail.lines : detail.lines.slice(1)).map(sanitizeCell);
     const room = Math.max(0, contentBudget - (header !== undefined ? 1 : 0));
     const bodyTop = Math.min(Math.max(0, opts.scroll ?? 0), Math.max(0, body.length - room));
     const shown = body.slice(bodyTop, bodyTop + room);

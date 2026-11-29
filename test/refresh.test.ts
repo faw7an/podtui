@@ -207,3 +207,71 @@ describe("startPollLoop: one refresh at a time", () => {
     expect(ticks).toBeGreaterThan(2);
   });
 });
+
+/**
+ * A panel whose fetch failed has no data, which is indistinguishable from
+ * "empty" to the auto-hide rule — so the panel vanished and the user was left
+ * with only a footer error. The outcome therefore names the panels that
+ * failed, so the App can keep them out of `loaded`.
+ */
+describe("failed panels are reported, not silently empty", () => {
+  function failingEngine(failures: Partial<Record<"pods" | "images", string>>) {
+    const { engine, calls } = mockEngine();
+    return {
+      calls,
+      engine: {
+        ...engine,
+        listPods: async () => {
+          calls.pods++;
+          if (failures.pods) throw new Error(failures.pods);
+          return [];
+        },
+        listImages: async () => {
+          calls.images++;
+          if (failures.images) throw new Error(failures.images);
+          return [];
+        },
+      },
+    };
+  }
+
+  test("a rejecting list names its panel", async () => {
+    const { engine } = failingEngine({ pods: "no pods for you" });
+    const out = await createVisibleFetcher(engine, SOCKET)(
+      new Set<PanelId>(["containers", "pods"]),
+      EMPTY_DATA,
+    );
+    expect(out.failedPanels).toEqual(["pods"]);
+    expect(out.error).toContain("no pods for you");
+  });
+
+  test("the other panels' data still comes through", async () => {
+    const { engine, calls } = failingEngine({ pods: "down" });
+    const out = await createVisibleFetcher(engine, SOCKET)(
+      new Set<PanelId>(["containers", "pods", "images"]),
+      EMPTY_DATA,
+    );
+    expect(calls.containers).toBe(1);
+    expect(calls.images).toBe(1);
+    expect(out.failedPanels).toEqual(["pods"]);
+  });
+
+  test("two failures are both named", async () => {
+    const { engine } = failingEngine({ pods: "a", images: "b" });
+    const out = await createVisibleFetcher(engine, SOCKET)(
+      new Set<PanelId>(["pods", "images"]),
+      EMPTY_DATA,
+    );
+    expect([...(out.failedPanels ?? [])].sort()).toEqual(["images", "pods"]);
+  });
+
+  test("a clean refresh names nothing", async () => {
+    const { engine } = failingEngine({});
+    const out = await createVisibleFetcher(engine, SOCKET)(
+      new Set<PanelId>(["containers", "pods", "images"]),
+      EMPTY_DATA,
+    );
+    expect(out.failedPanels ?? []).toEqual([]);
+    expect(out.error).toBeUndefined();
+  });
+});

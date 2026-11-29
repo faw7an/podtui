@@ -122,6 +122,18 @@ IDs are referenced by the roadmap and tests.
 - Which Podman major version does the maintainer run, and which API version path will we target? (Phase 0/1)
 - Project name and namespace (the working name `podtui` may collide with existing projects). (before Phase 8)
 
+## 11. Post-v1 feature phases (from `features.md`)
+
+Approved (2026-11-29). Built after v1, in order **F1 → F2 → F3 → F4 → F5**. **Project name deferred** (Phase 8 "project name" item resolved later): `podtui` unchanged; single mechanical rename before anything is published. `features.md` is the source detail; this section satisfies ROADMAP Phase 9's "new PRD section" gate.
+
+- **F1 — Release pipeline with real test gates.** Integration, PTY-smoke, install-e2e, packaging-check, lint, arm64, provenance, version-consistency. `.tar.gz` + `.tar.xz` + `SHA256SUMS`; nothing published until all gates green and naming is settled.
+- **F2 — AUR `podtui-bin`.** Prebuilt package; `podman` hard dependency; `options=('!strip')`; `conflicts`/`provides`. Renamed before publish; nothing published while naming is deferred. Name `podtui-bin` not approved.
+- **F3 — Website.** Generated screenshots; Omarchy palettes; single-source version/KEYMAP; after F2. Nothing deployed while naming is deferred.
+- **F4 — `podtui vitals`.** One read-only NDJSON data source (`v:1`, `--protocol`, `--format json|bar`, socket `disconnected` + backoff); names/states/numbers only. **Prototype first, then F4-T1 hard gate** (sandbox-verified `host.cpuUtilization`, stats-stream semantics, `podman.socket` activation cost, calls-per-tick; recorded fixtures + UNKNOWNS). Never prints env/labels/commands/logs.
+- **F5 — Omarchy plugin.** Separate repo `podtui-omarchy` (`io.github.faw7an.podtui`, after rename); one `podtui vitals` process; read-only; `vitals-v1.jsonl` copied; nothing published while naming is deferred. Tier-0 command module fallback.
+
+**Still unverified (not claimed):** F4-T1's four answers; F1-T1 CI Podman pin + pull mirror; `attest-build-provenance` SHA + permissions; Dependabot Bun/`bun.lock` v2; mise GitHub backend; x86_64 AVX2; QML `Shapes`/`schema` in-shell; `namcap`. See `features.md` ⚠ VERIFY.
+
 ## 10. Risks
 
 | Risk | Mitigation |

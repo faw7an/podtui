@@ -7,6 +7,8 @@
 #
 # Output: dist/podtui (the binary) and
 #         dist/release/podtui-<version>-linux-<arch>.tar.gz
+#         dist/release/podtui-<version>-linux-<arch>.tar.xz   (F1-T0, same layout)
+# The .tar.gz name and contents are unchanged; installers and AUR depend on it.
 #
 # Used by .github/workflows/ci.yml and release.yml, and runnable locally, so
 # the release build is the one that was tested.
@@ -104,9 +106,12 @@ else
 fi
 
 echo "==> Packaging"
+command -v xz >/dev/null 2>&1 || { echo "xz is required to produce .tar.xz" >&2; exit 1; }
 stage="dist/stage/$NAME"
 mkdir -p "$stage"
 cp dist/podtui LICENSE "$stage/"
+# Same staged directory, two formats; the .tar.gz is byte-for-byte as before.
 tar -C dist/stage -czf "dist/release/$NAME.tar.gz" "$NAME"
+tar -C dist/stage -cJf "dist/release/$NAME.tar.xz" "$NAME"
 rm -rf dist/stage
-ls -l "dist/release/$NAME.tar.gz"
+ls -l "dist/release/$NAME.tar.gz" "dist/release/$NAME.tar.xz"

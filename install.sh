@@ -77,18 +77,30 @@ name="podtui-${version}-linux-${arch}"
 base="$DOWNLOAD_BASE/v${version}"
 
 # --- download and verify -----------------------------------------------------
-say "downloading $name"
-fetch "$base/$name.tar.gz" "$tmp/$name.tar.gz" || die "could not download $base/$name.tar.gz (does release v$version exist for $arch?)"
 fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || die "could not download $base/SHA256SUMS"
 
-expected=$(grep " $name.tar.gz\$" "$tmp/SHA256SUMS" | cut -d ' ' -f 1 | head -n 1)
-[ -n "$expected" ] || die "SHA256SUMS has no entry for $name.tar.gz"
-actual=$(sha256 "$tmp/$name.tar.gz")
-[ "$expected" = "$actual" ] || die "checksum mismatch for $name.tar.gz (expected $expected, got $actual); nothing was installed"
+# Prefer .tar.xz (smaller download) when `xz` is installed AND the release
+# actually ships it; otherwise fall back to the always-present .tar.gz. Both
+# are listed in SHA256SUMS. Original .tar.gz names are unchanged.
+ext="tar.gz"
+tar_extract="tar -xzf"
+if command -v xz >/dev/null 2>&1 && grep -q " $name.tar.xz\$" "$tmp/SHA256SUMS"; then
+  ext="tar.xz"
+  tar_extract="tar -xJf"
+fi
+archive="$name.$ext"
+
+say "downloading $name"
+fetch "$base/$archive" "$tmp/$archive" || die "could not download $base/$archive (does release v$version exist for $arch?)"
+
+expected=$(grep " $archive\$" "$tmp/SHA256SUMS" | cut -d ' ' -f 1 | head -n 1)
+[ -n "$expected" ] || die "SHA256SUMS has no entry for $archive"
+actual=$(sha256 "$tmp/$archive")
+[ "$expected" = "$actual" ] || die "checksum mismatch for $archive (expected $expected, got $actual); nothing was installed"
 say "checksum verified"
 
 # --- install -----------------------------------------------------------------
-tar -xzf "$tmp/$name.tar.gz" -C "$tmp" || die "could not unpack $name.tar.gz"
+$tar_extract "$tmp/$archive" -C "$tmp" || die "could not unpack $archive"
 [ -f "$tmp/$name/podtui" ] || die "the archive does not contain $name/podtui"
 
 mkdir -p "$INSTALL_DIR" || die "could not create $INSTALL_DIR"

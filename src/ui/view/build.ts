@@ -299,7 +299,10 @@ export function buildFrameModel(args: BuildFrameArgs): FrameModel {
 
   // With a real inspect payload the Config tab renders formatted sections;
   // otherwise fall back to the list row's own cells so the pane is never blank.
-  const inspect = args.inspect ?? null;
+  // Inspect arrives per selection and lags the list, so an answer for a
+  // DIFFERENT container is dropped: it would otherwise show A's config and id
+  // under B's name and state until B's own request returned.
+  const inspect = args.inspect && item && args.inspect.Id === item.id ? args.inspect : null;
   const detail = item
     ? buildDetail({
         inspect,

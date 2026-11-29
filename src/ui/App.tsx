@@ -23,7 +23,7 @@ import { resolvePollMs } from "../config.ts";
 import { routeFilterKey } from "../input/filterKeys.ts";
 import { computeLayout } from "./layout/computeLayout.ts";
 import { useLineStream } from "./hooks/useLogStream.ts";
-import { containerLogSource, journalSource } from "./view/logSession.ts";
+import { containerLogSource, journalSource, logStreamKey } from "./view/logSession.ts";
 import { useStatsStream } from "./hooks/useStatsStream.ts";
 import { useTopPoll } from "./hooks/useTopPoll.ts";
 import { FOLLOW, reduceLogView, type LogViewAction, type LogViewState } from "./view/logView.ts";
@@ -182,11 +182,15 @@ export const App = ({
     () =>
       startPollLoop(async (isCurrent) => {
         try {
-          const { data, error } = await fetchVisible(state.visible, dataRef.current);
+          const { data, error, failedPanels } = await fetchVisible(state.visible, dataRef.current);
           if (!isCurrent()) return;
           dataRef.current = data;
           setData(data);
-          setLoaded((prev) => (PANEL_IDS.every((p) => !state.visible.has(p) || prev.has(p)) ? prev : new Set([...prev, ...state.visible])));
+          // A panel whose fetch threw has no data, which the auto-hide rule
+          // would read as "empty" and hide: it never counts as loaded, so the
+          // panel stays on screen with the footer error.
+          const arrived = PANEL_IDS.filter((p) => state.visible.has(p) && !failedPanels?.includes(p));
+          setLoaded((prev) => (arrived.every((p) => prev.has(p)) ? prev : new Set([...prev, ...arrived])));
           setError(error);
           setLastRefresh(Date.now());
         } catch (e) {
@@ -246,7 +250,9 @@ export const App = ({
   };
 
   // Empty panels hide (their numbers stay); Containers always stays, since
-  // its empty state explains how to start one. Refreshing keeps running for
+  // its empty state explains how to start one. Quadlets stays while it has a
+  // note to show (no quadlet API, listing failed): hiding the panel would
+  // hide the only explanation the user gets. Refreshing keeps running for
   // hidden panels (it follows the user's own visible set), so they come back
   // by themselves when something appears.
   const emptyPanels = useMemo(() => {
@@ -256,7 +262,7 @@ export const App = ({
       images: data.images.length,
       volumes: data.volumes.length,
       networks: data.networks.length,
-      quadlets: data.quadlets.length,
+      quadlets: data.quadletNote ? 1 : data.quadlets.length,
     };
     return PANEL_IDS.filter((p) => loaded.has(p) && count[p] === 0);
   }, [data, loaded]);
@@ -342,6 +348,10 @@ export const App = ({
   // on: any change of selection hides secrets again.
   useEffect(() => setRevealSecrets(false), [selectedItemId]);
 
+  // Needed by the log, stats and top streams below.
+  const selectedContainer =
+    focusId === "containers" ? data.containers.find((c) => c.Id === selectedItemId) : undefined;
+
   // The Logs tab follows the selected container while the detail pane is on
   // screen. Anything else (another tab, another panel, no pane) is null, and
   // null closes the stream.
@@ -353,7 +363,15 @@ export const App = ({
   // machinery (P6-T3). One stream at a time: the key says which.
   const selectedQuadlet = focusId === "quadlets" ? data.quadlets.find((q) => q.id === selectedItemId) : undefined;
   const journalUnit = activeTab === "journal" && layout.detail && selectedQuadlet ? selectedQuadlet.unit : null;
-  const streamKey = logContainerId ?? (journalUnit ? `journal:${journalUnit}` : null);
+  // Keyed by the RUN, not just the container: Podman ends a follow stream when
+  // the container exits, so a restart needs a new stream even though the id is
+  // unchanged. A new key also gives a fresh buffer and reconnects with
+  // tail=1000, which is what the user wants to see after a restart.
+  const streamKey = logContainerId
+    ? logStreamKey(logContainerId, selectedContainer?.StartedAt)
+    : journalUnit
+      ? `journal:${journalUnit}`
+      : null;
   const lineSource = useMemo(
     () =>
       logContainerId
@@ -368,8 +386,6 @@ export const App = ({
   // Stats stream only for a RUNNING container on the Stats tab: a stopped
   // container's stream sends nothing but zeros (verified), so the tab shows
   // its state instead.
-  const selectedContainer =
-    focusId === "containers" ? data.containers.find((c) => c.Id === selectedItemId) : undefined;
   const statsContainerId =
     activeTab === "stats" && layout.detail && selectedContainer?.State === "running" ? selectedItemId : null;
   const stats = useStatsStream(engine, socketPath, statsContainerId, statsContainerId !== null);
@@ -462,6 +478,10 @@ export const App = ({
 
   // Inspect data feeds the Config tab. Fetched only for containers (the one
   // resource P2-T7 needs) and only when the selection actually changes.
+  // Refetched with each list refresh as well: inspect carries the State rows
+  // (Status, Running, ExitCode, StartedAt), which would otherwise keep the
+  // values from the moment of selection while the title, built from the
+  // polled list, already shows the new state after a stop or restart.
   useEffect(() => {
     if (focusId !== "containers" || !selectedItemId) {
       setInspect(null);
@@ -479,7 +499,7 @@ export const App = ({
     return () => {
       cancelled = true;
     };
-  }, [engine, focusId, selectedItemId]);
+  }, [engine, focusId, selectedItemId, lastRefresh]);
 
   // Pods, images, volumes, networks: inspect (plus image history, volume
   // users) for the selected item. Refetched on every list refresh, because

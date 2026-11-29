@@ -145,3 +145,30 @@ describe("statusText / toneForState", () => {
     expect(statusText("").text).toBe("· unknown");
   });
 });
+
+/**
+ * The unit was chosen from log10 BEFORE rounding, so a value that rounds up to
+ * 1000.0 kept the smaller unit: `formatBytes(999_999)` printed `1000.0KB`.
+ * Visible in image sizes, prune results and Stats.
+ */
+describe("formatBytes rounding at a unit boundary", () => {
+  test("a value that rounds to 1000.0 moves up a unit", () => {
+    expect(formatBytes(999_999)).toBe("1.0MB");
+    expect(formatBytes(999_950_000)).toBe("1.0GB");
+  });
+
+  test("just below the boundary keeps its unit", () => {
+    expect(formatBytes(999_949)).toBe("999.9KB");
+    expect(formatBytes(999_949_000)).toBe("999.9MB");
+  });
+
+  test("exact powers are unchanged", () => {
+    expect(formatBytes(999)).toBe("999B");
+    expect(formatBytes(1000)).toBe("1.0KB");
+    expect(formatBytes(1_000_000)).toBe("1.0MB");
+  });
+
+  test("the PB clamp still grows the number, not the unit", () => {
+    expect(formatBytes(1000 ** 6)).toBe("1000.0PB");
+  });
+});

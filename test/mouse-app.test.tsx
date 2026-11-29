@@ -11,8 +11,22 @@ import { App } from "../src/ui/App.tsx";
 import { FakeStdin, FakeStdout, waitFor } from "./helpers/inkApp.ts";
 
 const CONTAINERS = fs.readFileSync("test/fixtures/containers-list.json", "utf8");
-const INSPECT = fs.readFileSync("test/fixtures/container-inspect.json", "utf8");
+const INSPECT = JSON.parse(fs.readFileSync("test/fixtures/container-inspect.json", "utf8")) as Record<string, unknown>;
 const IMAGES = fs.readFileSync("test/fixtures/images-list.json", "utf8");
+
+const NAME_BY_ID = new Map(
+  (JSON.parse(CONTAINERS) as { Id: string; Names: string[] }[]).map((c) => [c.Id, c.Names[0] ?? ""]),
+);
+
+/**
+ * The inspect fixture describes `web`. Served verbatim for another container
+ * it is now dropped as a stale inspect (an answer whose Id does not match the
+ * selected row), so it is stamped with the id that was asked for.
+ */
+function inspectFor(target: string): string {
+  const id = /\/containers\/([0-9a-f]+)\/json/.exec(target)?.[1] ?? "";
+  return JSON.stringify({ ...INSPECT, Id: id, Name: NAME_BY_ID.get(id) ?? INSPECT["Name"] });
+}
 
 function fakeApi() {
   const path = `/tmp/podtui-test/mouse-app-${process.pid}.sock`;
@@ -23,7 +37,7 @@ function fakeApi() {
     socket: {
       data(socket, data) {
         const t = data.toString().split(" ")[1] ?? "";
-        const body = t.includes("/containers/json") ? CONTAINERS : t.includes("/images/json") ? IMAGES : /\/containers\/[0-9a-f]+\/json/.test(t) ? INSPECT : "[]";
+        const body = t.includes("/containers/json") ? CONTAINERS : t.includes("/images/json") ? IMAGES : /\/containers\/[0-9a-f]+\/json/.test(t) ? inspectFor(t) : "[]";
         socket.write(`HTTP/1.1 200 OK\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`);
         socket.end();
       },

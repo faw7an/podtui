@@ -44,6 +44,20 @@ export function containerLogSource(
   return (signal, tail) => engine.containerLogs(socketPath, containerId, { follow: true, tail, timestamps: true, signal });
 }
 
+/**
+ * Stream identity for a container's logs: the container AND the run.
+ *
+ * Podman closes a `follow=true` stream when the container exits (verified on
+ * 6.1.4: restarting the sandbox's `chatty` ended the stream after 16 frames),
+ * so a key of just the id meant a restart reconnected nothing and the tab
+ * stayed on "stream ended". `StartedAt` is unix SECONDS, so a restart within
+ * the same second still reuses the stream — rare enough to accept, and the
+ * next poll cannot fix it either.
+ */
+export function logStreamKey(containerId: string, startedAt: number | undefined): string {
+  return `${containerId}@${startedAt ?? 0}`;
+}
+
 /** Start streaming container logs; returns `stop`. */
 export function startLogSession(
   engine: Pick<ContainerEngine, "containerLogs">,
