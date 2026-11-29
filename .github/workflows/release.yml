@@ -122,6 +122,10 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      # F1-T7 provenance (actions/attest-build-provenance; verified its own
+      # CI uses these two + contents:read). Granted on THIS job only.
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -133,6 +137,13 @@ jobs:
         run: |
           sha256sum -- *.tar.gz *.tar.xz > SHA256SUMS
           cat SHA256SUMS
+      - name: Attest build provenance
+        # F1-T7: signed SLSA provenance for the release tarballs. Pinned SHA.
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release/*.tar.gz
+            release/*.tar.xz
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -151,3 +162,45 @@ jobs:
           fi
           if [[ "$PRERELEASE" == "true" ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" "${flags[@]}"
+
+  # F1-T7: after the release is published, re-download the assets from
+  # GitHub, verify checksums + provenance, and check `podtui --version`.
+  # NOTHING before this gate can be wrong about what's actually published.
+  post-release-verify:
+    name: Post-release verify
+    needs: [publish, verify]
+    if: needs.verify.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download published assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir release
+      - name: Checksums match SHA256SUMS
+        working-directory: release
+        run: sha256sum -c SHA256SUMS
+      - name: Verify provenance attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for f in release/*.tar.gz release/*.tar.xz; do
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY"
+          done
+      - name: podtui --version
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          archive=$(ls release/*-x64.tar.gz | head -n1)
+          tar -C "$tmp" -xzf "$archive"
+          out=$("$tmp"/podtui-*/podtui --version)
+          echo "$out"
+          [[ "$out" == "podtui ${{ needs.verify.outputs.version }}" ]]
