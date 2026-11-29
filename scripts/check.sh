@@ -30,6 +30,10 @@ MODE="${1:-all}"
 if [ "$MODE" = "all" ]; then
   step bunx tsc --noEmit
   step bun run lint
+  # F1-T5 cheap lint gates: shellcheck on shell, actionlint on workflows.
+  # Fast; any finding fails the build. (shellcheck: `bunx shellcheck`,
+  # actionlint: standalone binary, e.g. `mise use -g actionlint`.)
+  step bash "$(dirname "$0")/lint-gates.sh"
 fi
 step bun test
 
