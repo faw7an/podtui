@@ -49,6 +49,7 @@ Options:
   --all, -a        Also show system-level containers: toolbox and distrobox
                    environments. Without it, podtui shows your containers
                    (podman run, podman compose) from any folder.
+  --select <name> Start with this container selected (for the Omarchy plugin; read-only).
   --no-mouse       Do not use the mouse (keyboard only; the terminal's own
                    text selection keeps working).
   --version, -v    Print the version and exit.
