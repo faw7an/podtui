@@ -77,11 +77,14 @@ export const App = ({
   socketPath,
   runner = bunRunner,
   scope: scopeMode = { kind: "all" },
+  select,
 }: {
   socketPath: string;
   runner?: CommandRunner;
   /** Default `all` keeps tests and embedders unchanged; the CLI decides. */
   scope?: AppScope;
+  /** `--select <name>`: start with this container selected (F4-T7). */
+  select?: string;
 }) => {
   const [state, dispatch] = useReducer(reducer, undefined, () => initialState());
   const { columns: terminalCols, rows: terminalRows } = useTerminalSize();
@@ -94,6 +97,14 @@ export const App = ({
     return { ...scoped, scopeNote: emptyContainersNote(viewScope, scoped.hiddenEnvironments) };
   }, [viewScope, rawData]);
   const [lastRefresh, setLastRefresh] = useState<number>(Date.now());
+
+  // `--select <name>` (F4-T7): once containers load, select the matching one.
+  const selectDone = useRef(false);
+  useEffect(() => {
+    if (!select || selectDone.current) return;
+    const c = data.containers.find((c) => c.Names?.includes(select) || c.Names?.[0] === select || c.Id === select || c.Id.startsWith(select));
+    if (c) { dispatch({ type: "focus", id: "containers" }); dispatch({ type: "select", id: "containers", itemId: c.Id }); selectDone.current = true; }
+  }, [data.containers, select]);
   const [error, setError] = useState<string | undefined>(undefined);
   // Each panel remembers its own detail tab (P4: pods/images have their own).
   const [activeTabs, setActiveTabs] = useState<Record<PanelId, DetailTabId>>(DEFAULT_TAB);

@@ -19,6 +19,8 @@ export interface CliArgs {
   noMouse: boolean;
   /** `--all`: also show toolbox/distrobox environments (system-level). */
   all: boolean;
+  /** `podtui --select <name>`: start with this container selected (F4-T7, for F5). */
+  select?: string;
   /** `podtui vitals` subcommand (F4): read-only NDJSON/bar data source. */
   command?: "vitals";
   vitalsOnce?: boolean;
@@ -120,6 +122,13 @@ export function parseArgs(argv: string[]): ParseResult {
       args.socket = value;
       continue;
     }
+
+    if (token === "--select") {
+      const v = argv[i + 1];
+      if (v === undefined || v === "" || v.startsWith("-")) return { ok: false, error: "--select needs a container name" };
+      args.select = v; i++; continue;
+    }
+    if (token.startsWith("--select=")) { const v = token.slice(9); if (v === "") return { ok: false, error: "--select needs a container name" }; args.select = v; continue; }
 
     if (token.startsWith("-")) {
       return { ok: false, error: `Unknown flag: ${token} (see --help)` };

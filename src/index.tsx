@@ -96,6 +96,6 @@ if (!parsed.args.noMouse) enableMouse(process.stdout);
 // Plain `podtui` shows your containers from any folder; `--all` also shows
 // toolbox/distrobox environments (src/engine/scope.ts).
 render(
-  <App socketPath={socket.path} scope={parsed.args.all ? { kind: "all" } : { kind: "mine" }} />,
+  <App socketPath={socket.path} scope={parsed.args.all ? { kind: "all" } : { kind: "mine" }} select={parsed.args.select} />,
   appRenderOptions(process.stdout),
 );

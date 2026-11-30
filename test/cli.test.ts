@@ -113,3 +113,11 @@ describe("--no-mouse (P7-T9)", () => {
     expect(USAGE).toContain("--no-mouse");
   });
 });
+
+
+describe("--select (F4-T7)", () => {
+  test("--select name", () => { const r = parseArgs(["--select", "web"]); expect(r.ok && r.args.select).toBe("web"); });
+  test("--select=name", () => { const r = parseArgs(["--select=web"]); expect(r.ok && r.args.select).toBe("web"); });
+  test("--select needs a name", () => { expect(parseArgs(["--select"]).ok).toBe(false); });
+  test("plain podtui unaffected", () => { const r = parseArgs(["--all"]); expect(r.ok && r.args.select).toBeUndefined(); });
+});
