@@ -16,6 +16,23 @@ const OUT = join(ROOT, "site", "dist");
 
 const pkg = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8")) as { version: string };
 
+// Omarchy palettes -> CSS variables for a client-side switcher (no external assets).
+interface Palette { name: string; mode: string; bg: string; fg: string; accent: string; urgent: string }
+async function loadPalettes(): Promise<Palette[]> {
+  const dir = join(ROOT, "test", "fixtures", "omarchy");
+  const { readdirSync } = await import("node:fs");
+  const out: Palette[] = [];
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".colors.toml"))) {
+    try {
+      const t = Bun.TOML.parse(await readFile(join(dir, f), "utf8")) as Record<string, string>;
+      out.push({ name: f.replace(".colors.toml", ""), mode: t["mode"] ?? "dark", bg: t["background"] ?? "#111", fg: t["foreground"] ?? "#eee", accent: t["accent"] ?? "#7aa2f7", urgent: t["red"] ?? t["orange"] ?? "#f00" });
+    } catch { /* skip */ }
+  }
+  return out;
+}
+const palettes = await loadPalettes();
+const cssVars = palettes.map((p) => `[data-theme="${p.name}"]{--bg:${p.bg};--fg:${p.fg};--accent:${p.accent};--urgent:${p.urgent};color-scheme:${p.mode}}`).join("\n");
+
 function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -48,17 +65,23 @@ const shot = await makeShot();
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>podtui — terminal UI for Podman</title>
-<style>body{font:16px/1.5 system-ui,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;color:#111}pre{background:#0b0e14;color:#cbd5e1;padding:1rem;overflow:auto;font-size:12px;line-height:1.3}.k{font-family:ui-monospace,monospace;white-space:nowrap}a{color:#0366d6}</style>
-</head><body>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:54rem;margin:2rem auto;padding:0 1rem;background:var(--bg,#fff);color:var(--fg,#111)}pre{background:#0b0e14;color:#cbd5e1;padding:1rem;overflow:auto;font-size:12px;line-height:1.3}.k{font-family:ui-monospace,monospace;white-space:nowrap}a{color:var(--accent,#0366d6)}select{font:inherit}
+${cssVars}</style>
+</head><body data-theme="${palettes[0]?.name ?? "tokyo-night"}">
 <h1>podtui</h1>
-<p><strong>v${esc(pkg.version)}</strong> — keyboard- and mouse-driven terminal UI for Podman (pods, containers, logs, stats, quadlets), Omarchy-native, safe bulk cleanup with confirmations. Not affiliated with Podman.</p>
+<p><strong>v${esc(pkg.version)}</strong> — keyboard- and mouse-driven terminal UI for Podman (pods, containers, logs, stats, quadlets), Omarchy-native, safe bulk cleanup with confirmations. <strong>Not affiliated with Podman.</strong></p>
+<p><label>Omarchy theme <select id="ts" onchange="document.body.dataset.theme=this.value">${palettes.map((p) => `<option value="${p.name}">${p.name}</option>`).join("")}</select></label></p>
 <pre>${esc(shot)}</pre>
+<h2>Why</h2><p>Omarchy ships lazydocker for Docker; Podman users had no equivalent. podtui is Podman-native (pods, quadlets), keyboard + mouse, follows the Omarchy theme, destructive actions always confirm with exact targets. (<a href="https://github.com/faw7an/podtui">GitHub</a>)</p>
+<h2>Features</h2><p>pods &amp; containers, logs with red errors, stats charts, quadlets, safe bulk cleanup, Omarchy theme, mouse.</p>
 <h2>Install</h2>
 <pre>curl -fsSL https://raw.githubusercontent.com/faw7an/podtui/main/install.sh | sh
-# or Arch/Omarchy: yay -S podtui-bin   (not yet published)
+# Arch/Omarchy: yay -S podtui-bin   (not yet published)
 # then: systemctl --user enable --now podman.socket</pre>
+<p>Linux x86_64 or arm64, glibc, Podman 5. Release tarball + checksum + provenance. Build from source: bun install &amp;&amp; bun run build.</p>
+<h2>First run</h2><pre>systemctl --user enable --now podman.socket</pre>
 <h2>Keys</h2><table><tbody>${keysHtml}</tbody></table>
-<p><a href="https://github.com/faw7an/podtui">GitHub</a></p>
+<p><a href="https://github.com/faw7an/podtui">GitHub</a> · MIT</p>
 </body></html>`;
 
 await mkdir(OUT, { recursive: true });
