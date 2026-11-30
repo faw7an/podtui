@@ -1,6 +1,6 @@
 # Installing podtui
 
-Linux x86_64 or arm64, glibc, Podman with the API socket
+Linux **x86_64 or arm64**, **glibc** (not musl; highest symbol **GLIBC_2.17**, re-checked on the release Bun **1.4.2**), **Podman 5** with the API socket
 (`systemctl --user enable --now podman.socket`). podtui is **not** affiliated
 with Podman. Prebuilt binaries are **not stripped**. Nothing below requires
 building. (Project name `podtui`; nothing renamed.)

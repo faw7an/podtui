@@ -78,7 +78,7 @@ ${cssVars}</style>
 <pre>curl -fsSL https://raw.githubusercontent.com/faw7an/podtui/main/install.sh | sh
 # Arch/Omarchy: yay -S podtui-bin   (not yet published)
 # then: systemctl --user enable --now podman.socket</pre>
-<p>Linux x86_64 or arm64, glibc, Podman 5. Release tarball + checksum + provenance. Build from source: bun install &amp;&amp; bun run build.</p>
+<p><strong>Requirements:</strong> Linux <strong>x86_64 or arm64</strong>, <strong>glibc</strong> (not musl/Alpine; highest glibc symbol version <strong>2.17</strong>, re-checked on the exact Bun the release uses, <strong>Bun 1.4.2</strong>), <strong>Podman 5</strong> with the API socket enabled. Release tarball + checksum + provenance. Build from source: <code>bun install &amp;&amp; bun run build</code> (needs Bun 1.4.2).</p>
 <h2>First run</h2><pre>systemctl --user enable --now podman.socket</pre>
 <h2>Keys</h2><table><tbody>${keysHtml}</tbody></table>
 <p><a href="https://github.com/faw7an/podtui">GitHub</a> · MIT</p>
