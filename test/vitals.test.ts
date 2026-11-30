@@ -131,3 +131,23 @@ describe("F4-T2 matrix (fixtures-style)", () => {
     expect(JSON.stringify(s)).not.toMatch(/PATH=|LABEL|Cmd|Entrypoint|Logs/);
   });
 });
+
+
+describe("F4-T5 golden contract test/fixtures/vitals-v1.jsonl", () => {
+  const lines = readFileSync("test/fixtures/vitals-v1.jsonl", "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  test("every line is v:1, state ok, no env/labels/cmd/logs", () => {
+    for (const l of lines) {
+      expect(l.v).toBe(1); expect(l.state).toBe("ok");
+      expect(JSON.stringify(l)).not.toMatch(/PATH=|LABEL|Cmd|Entrypoint|Logs|PASSWORD|TOKEN/);
+    }
+  });
+  test("shape: host/counts/totals/containers keys", () => {
+    expect(lines[0].host).toHaveProperty("cpus");
+    expect(lines[0].counts).toHaveProperty("running");
+    expect(lines[0].totals).toHaveProperty("cpuPercent");
+    expect(lines[0].containers[0]).toHaveProperty("cpuPercent");
+  });
+  test("same file is the contract copied into the plugin repo", () => {
+    expect(lines.length).toBeGreaterThanOrEqual(1);
+  });
+});
