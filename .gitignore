@@ -32,3 +32,5 @@ coverage/
 *.temp
 # Check logs (full output of bun run check/test)
 .check-logs/
+
+site/dist/

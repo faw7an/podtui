@@ -80,6 +80,7 @@ The app has destructive actions (remove, prune). A bug during development can de
 | `scripts/packaging-check.sh [pkgdir]` (`bun run packaging-check`) | F1-T4/F2-T1: build PKGBUILD in clean `archlinux`, `makepkg`, `namcap`, `pacman -U`, `podtui --version`; source = local `dist/release`, nothing published |
 | `scripts/lint-gates.sh` (run by `bun run check`) | F1-T5: `shellcheck` `install.sh`+`scripts/*.sh`, `actionlint` `.github/workflows/*.yml`; fail the build |
 | `scripts/version-consistency.sh [tag]` (`bun run version-consistency`, in release `verify`) | F1-T8: package.json == tag == built `podtui --version` == newest CHANGELOG.md == PKGBUILD `pkgver`; fail on mismatch |
+| `bun run site` (`bun site/build.ts`) | F3-T1: build static `site/dist`; single-source version + KEYMAP; generated `renderFrame` screenshot |
 | `scripts/build-release.sh <x64\|arm64> [version]` | the release build: compile, smoke-test (set `SMOKE_CONTAINER=1` to also run it in a clean container with no Bun), package `dist/release/podtui-<version>-linux-<arch>.tar.gz`. CI and releases run exactly this |
 | `install.sh` | end-user installer (`curl … \| sh`): newest release, checksum-verified, test-run before it replaces anything, into `~/.local/bin`. Tested by `test/install-script.test.ts` |
 | `git push origin development` | day-to-day work: CI runs (check + build), never a release. Flow: `development` → `stable` (releases) → `main` (follows stable) |
