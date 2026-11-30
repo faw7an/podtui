@@ -1,25 +1,24 @@
 /**
- * F4 PROTOTYPE (not shipped; pending F4-T1 sandbox verification).
+ * F4 `podtui vitals` v1 data source. Pure, tested. NO fields are invented.
  *
- * Pure, tested producer of the `podtui vitals` v1 numbers. NO fields are
- * invented: only keys verified against recorded fixtures and existing types
- * are read. Reuses the rules already in `podman.ts`/`statsView.ts`:
- * container CPU is a percentage of ONE core; network/block are running
- * totals, so rates come from consecutive samples; a counter that went
- * backwards (restart) is not a rate; aggregate container CPU needs a second
- * number divided by `host.cpus`.
- *
- * Open until F4-T1 (sandbox): host `cpuUtilization` semantics
- * (instantaneous vs since-boot); whether `GET /libpod/containers/stats`
- * without `containers` streams all; `podman.socket` activation cost;
- * API calls per tick. If F4-T1 contradicts these, F4-T1 wins.
+ * Verified (F4-T1, real sandbox Podman): `host.cpus`; `host.cpuUtilization`
+ * shape exists but is NOT instantaneous -> HOST CPU IS COMPUTED FROM
+ * `/proc/stat` DELTAS (see `hostCpuPercent` + `ProcStat`); memory/swap keys;
+ * `containers/stats` `{Error,Stats[]}`, per-core `CPU`, `AvgCPU`, `MemUsage`,
+ * `MemLimit`, `MemPerc`, `Network`, `BlockInput/Output`, `PIDs`; `GET
+ * /libpod/containers/stats?stream=true` WITHOUT `containers` streams ALL
+ * running; `stream=false` one-shot; **7 API calls/tick**; `podman.socket`
+ * idle-exit + restart. Container CPU is a percentage of ONE core; network/
+ * block are running totals -> rates from consecutive samples; a counter that
+ * went backwards is not a rate; aggregate container CPU is normalized by
+ * `host.cpus`. Reuses `podman.ts`/`statsView.ts`. No env/labels/cmd/logs.
  */
 import type { ContainerStats, NetworkStats } from "../api/types.ts";
 
 /** The subset of `GET /libpod/info` `host` we use (verified in test/fixtures/info.json). */
 export interface VitalsHostInfo {
   cpus?: number;
-  /** host CPU%; NOT instantaneous on real Podman (F4-T1 q1: since-boot) -> use /proc/stat deltas; kept raw. */
+  /** present but NOT instantaneous (F4-T1); NOT used for host CPU. Host CPU = `/proc/stat` deltas. */
   cpuUtilization?: { userPercent?: number; systemPercent?: number; idlePercent?: number };
   memTotal?: number;
   memFree?: number;
@@ -73,6 +72,8 @@ export function buildSnapshot(inputs: {
   t: number;
   host: VitalsHostInfo;
   stats: ContainerStats[];
+  /** host CPU % split, computed from `/proc/stat` deltas by `hostCpuPercent`. F4-T1 q1. */
+  hostCpu?: { user: number; system: number };
   stateOf?: (id: string) => string;
   healthOf?: (id: string) => string | undefined;
 }): VitalsSnapshot {
@@ -97,8 +98,8 @@ export function buildSnapshot(inputs: {
     state: "ok",
     host: {
       cpus,
-      cpuUser: inputs.host.cpuUtilization?.userPercent ?? 0,
-      cpuSystem: inputs.host.cpuUtilization?.systemPercent ?? 0,
+      cpuUser: inputs.hostCpu?.user ?? 0,
+      cpuSystem: inputs.hostCpu?.system ?? 0,
       memTotal: inputs.host.memTotal ?? 0,
       memAvailable: inputs.host.memAvailable ?? 0,
       memFree: inputs.host.memFree ?? 0,
@@ -138,4 +139,38 @@ export function rates(prev: ContainerStats, next: ContainerStats, dtMs: number):
     blockReadRate: rate(prev.BlockInput || 0, next.BlockInput || 0),
     blockWriteRate: rate(prev.BlockOutput || 0, next.BlockOutput || 0),
   };
+}
+
+
+/** `/proc/stat` first `cpu` line. All fields are jiffies since boot. */
+export interface ProcStat {
+  user: number; nice: number; system: number; idle: number;
+  iowait: number; irq: number; softirq: number; steal: number;
+}
+
+/** Parse the `cpu ` line of `/proc/stat`. (Read-only; F4-T1 q1.) */
+export function parseProcStat(raw: string): ProcStat {
+  const parts = raw.split("\n")[0]!.trim().split(/\s+/);
+  const nums = parts[0] === "cpu" ? parts.slice(1) : parts; // tolerate a bare line
+  const n = (i: number): number => Number(nums[i] ?? 0) || 0;
+  return { user: n(0), nice: n(1), system: n(2), idle: n(3), iowait: n(4), irq: n(5), softirq: n(6), steal: n(7) };
+}
+
+function procTotal(s: ProcStat): number {
+  return s.user + s.nice + s.system + s.idle + s.iowait + s.irq + s.softirq + s.steal;
+}
+
+/**
+ * Host CPU % between two `/proc/stat` samples (F4-T1 q1: NOT
+ * `host.cpuUtilization`, which is not instantaneous). `user`/`system` are
+ * % of total; `idle` includes iowait. Returns nulls if no time elapsed.
+ */
+export function hostCpuPercent(prev: ProcStat, next: ProcStat): { user: number; system: number; idle: number } | null {
+  const total = procTotal(next) - procTotal(prev);
+  if (total <= 0) return null;
+  const pct = (a: number, b: number): number => Math.max(0, (100 * (b - a)) / total);
+  const user = pct(prev.user + prev.nice, next.user + next.nice);
+  const system = pct(prev.system + prev.irq + prev.softirq + prev.steal, next.system + next.irq + next.softirq + next.steal);
+  const idle = pct(prev.idle + prev.iowait, next.idle + next.iowait);
+  return { user, system, idle };
 }
