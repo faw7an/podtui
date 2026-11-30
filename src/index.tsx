@@ -28,6 +28,38 @@ if (parsed.args.version) {
   process.exit(0);
 }
 
+
+// `podtui vitals` (F4): read-only NDJSON/bar; never starts/stops/removes.
+if (parsed.args.command === "vitals") {
+  const { VITALS_PROTOCOL, vitalsTick, runVitalsStream } = await import("./engine/vitalsRun.ts");
+  if (parsed.args.vitalsProtocol) {
+    process.stdout.write(`${VITALS_PROTOCOL}\n`);
+    process.exit(0);
+  }
+  const socket = await resolveSocket(parsed.args.socket);
+  if (socket.kind === "unreachable") {
+    // stream mode: emit disconnected and keep retrying; --once prints it once.
+    const line = JSON.stringify({ v: 1, state: "disconnected", reason: socket.message });
+    process.stdout.write(line + "\n");
+    if (parsed.args.vitalsOnce) process.exit(1);
+    const stop = runVitalsStream(socket.kind === "unreachable" ? "" : "", (parsed.args.vitalsFormat ?? "json"), (parsed.args.vitalsInterval ?? 3), (l) => process.stdout.write(l + "\n"));
+    process.on("SIGINT", () => { stop(); process.exit(0); });
+    process.on("SIGTERM", () => { stop(); process.exit(0); });
+    await new Promise(() => undefined);
+    process.exit(0);
+  }
+  if (parsed.args.vitalsOnce) {
+    const r = await vitalsTick(socket.path, (parsed.args.vitalsFormat ?? "json"), null);
+    process.stdout.write(r.line + "\n");
+    process.exit(r.ok ? 0 : 1);
+  }
+  const stop = runVitalsStream(socket.path, (parsed.args.vitalsFormat ?? "json"), (parsed.args.vitalsInterval ?? 3), (l) => process.stdout.write(l + "\n"));
+  process.on("SIGINT", () => { stop(); process.exit(0); });
+  process.on("SIGTERM", () => { stop(); process.exit(0); });
+  await new Promise(() => undefined);
+  process.exit(0);
+}
+
 // The socket is resolved here, once, instead of inside the UI. Order and
 // rules live in src/api/socket.ts: explicit `--socket`/PODTUI_SOCKET (never
 // falls back), then CONTAINER_HOST, DOCKER_HOST (podman-docker sets it), the

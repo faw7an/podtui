@@ -19,6 +19,13 @@ export interface CliArgs {
   noMouse: boolean;
   /** `--all`: also show toolbox/distrobox environments (system-level). */
   all: boolean;
+  /** `podtui vitals` subcommand (F4): read-only NDJSON/bar data source. */
+  command?: "vitals";
+  vitalsOnce?: boolean;
+  /** seconds between ticks in stream mode */
+  vitalsInterval?: number;
+  vitalsFormat?: "json" | "bar";
+  vitalsProtocol?: boolean;
 }
 
 export type ParseResult = { ok: true; args: CliArgs } | { ok: false; error: string };
@@ -49,8 +56,30 @@ Options:
 export function parseArgs(argv: string[]): ParseResult {
   const args: CliArgs = { help: false, version: false, noMouse: false, all: false };
 
-  for (let i = 0; i < argv.length; i++) {
+  // `podtui vitals [--once] [--interval <s>] [--format json|bar] [--socket <p>]`
+  // `podtui vitals --protocol`  prints protocol number (1) and exits.
+  let start = 0;
+  if (argv[0] === "vitals") {
+    args.command = "vitals";
+    start = 1;
+  }
+
+  for (let i = start; i < argv.length; i++) {
     const token = argv[i]!;
+
+    if (args.command === "vitals") {
+      if (token === "--once") { args.vitalsOnce = true; continue; }
+      if (token === "--protocol") { args.vitalsProtocol = true; continue; }
+      if (token === "--interval") {
+        const v = argv[i + 1];
+        if (v === undefined || v.startsWith("-")) return { ok: false, error: "--interval needs seconds" };
+        const n = Number(v); if (!Number.isFinite(n) || n <= 0) return { ok: false, error: `--interval: invalid seconds '${v}'` };
+        (args as { vitalsInterval: number }).vitalsInterval = n; i++; continue;
+      }
+      if (token.startsWith("--interval=")) { const n = Number(token.slice(11)); if (!Number.isFinite(n) || n <= 0) return { ok: false, error: "--interval: invalid seconds" }; (args as { vitalsInterval: number }).vitalsInterval = n; continue; }
+      if (token === "--format") { const v = argv[i + 1]; if (v !== "json" && v !== "bar") return { ok: false, error: "--format must be json|bar" }; (args as { vitalsFormat: "json" | "bar" }).vitalsFormat = v; i++; continue; }
+      if (token.startsWith("--format=")) { const v = token.slice(9); if (v !== "json" && v !== "bar") return { ok: false, error: "--format must be json|bar" }; (args as { vitalsFormat: "json" | "bar" }).vitalsFormat = v; continue; }
+    }
 
     if (token === "--help" || token === "-h") {
       args.help = true;
