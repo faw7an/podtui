@@ -80,9 +80,18 @@ export async function vitalsTick(
     const networkCount = Array.isArray(networks) ? networks.length : 0;
     const full = { ...snap, counts: { ...snap.counts, pods: podCount, images: imageCount, volumes: volumeCount, networks: networkCount } };
     if (format === "bar") {
-      const text = `${snap.counts.running} ▁ ${snap.counts.unhealthy ? `${snap.counts.unhealthy}!` : ""}`.trim();
-      const klass = snap.counts.unhealthy > 0 ? "warn" : snap.counts.running > 0 ? "ok" : "disconnected";
-      return { line: JSON.stringify({ text, tooltip: `podtui vitals: ${snap.counts.running} running`, class: klass, percentage: Math.round(snap.totals.cpuPercent) }), stat: nowStat, ok: true };
+      // Waybar-style. `text` always carries a word/glyph, never colour-only.
+      const pct = Math.round(snap.totals.cpuPercent);
+      // classes: ok | warn | critical | disconnected (F4-T4)
+      const klass =
+        snap.counts.unhealthy > 0 || pct >= 90 ? "critical"
+        : pct >= 70 || snap.counts.exited > 0 ? "warn"
+        : snap.counts.running > 0 ? "ok"
+        : "disconnected";
+      const word = klass === "critical" ? "!" : klass === "warn" ? "⚠" : klass === "ok" ? "" : "·";
+      const text = `${snap.counts.running} ${word}`.trim() || `${snap.counts.running}`;
+      const tooltip = `podtui vitals: ${snap.counts.running} running, ${snap.counts.exited} exited, ${snap.counts.unhealthy} unhealthy, CPU ${pct}%`;
+      return { line: JSON.stringify({ text, tooltip, class: klass, percentage: pct }), stat: nowStat, ok: true };
     }
     return { line: JSON.stringify(full), stat: nowStat, ok: true };
   } catch (e) {

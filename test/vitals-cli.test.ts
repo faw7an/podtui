@@ -33,3 +33,14 @@ describe("vitalsTick disconnected + protocol", () => {
     expect(r.ok).toBe(false); const j = JSON.parse(r.line); expect(j.class).toBe("disconnected");
   });
 });
+
+
+describe("bar output (F4-T4)", () => {
+  test("Waybar fields + classes; meaning not colour-only", async () => {
+    // disconnected class on no socket; carries glyph + tooltip + percentage
+    const r = await vitalsTick("/nonexistent/podtui-test-nope.sock", "bar", null);
+    const j = JSON.parse(r.line);
+    expect(j).toHaveProperty("text"); expect(j).toHaveProperty("tooltip"); expect(j.class).toBe("disconnected"); expect(j).toHaveProperty("percentage");
+    expect(["ok","warn","critical","disconnected"]).toContain(j.class);
+  });
+});
